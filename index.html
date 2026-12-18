@@ -1,1 +1,30 @@
-
+DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hollow Manor — Multi-Room Haunting &amp; Panic Simulation</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #090d16;
+      --card: #111827;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --primary: #2dd4bf;
+      --primary-foreground: #042f2e;
+      --border: #334155;
+    }
+    @layer base {
+      body {
+        font-size: 14px;
+      }
+    }
+    .room-btn[data-active="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
