@@ -11,5 +11,5 @@ An interactive 2.5D HTML5 Canvas simulation of **Hollow Manor**, where articulat
   4. `4` **Possess** — swings the chandelier, rattles props, and plays the grand piano
   5. `5` **Shadow Surge** — plunges the room into darkness and slams doors
 - **Controls**: Click any room to trigger a power, press `1`–`5` to switch powers, steer Elias with `WASD` or Arrow keys, and toggle Auto-Haunt, speed (`0.6x`–`2.0x`), Pause/Resume, or procedural Web Audio sound effects.
-## Running Locally
-Open `index.html` directly in any modern browser, or serve the folder with any static server:
+## Running
+https://archil-09.github.io/aws_game/
