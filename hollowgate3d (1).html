@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hollowgate 3D: A Ghost Story</title>
+<meta name="claude:search" content="3D horror simulation game built with three.js. You play Edith, a ghost floating through a dark manor with six rooms, hunting a family of four who walk and run between rooms. Whisper, cut the lights, throw furniture and appear to drain their sanity, collect soul shards, unlock powers and finally kill only the man who murdered you. Third-person chase camera, touch joystick, sound, three difficulty levels.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Karla:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--bg:#0a0910;--pn:#15131f;--ln:#2c2840;--fg:#e9e6f6;--mu:#948fb0;--gh:#b9c6ff;--sh:#ffd36b;box-sizing:border-box;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 Karla,system-ui,sans-serif}
+#w{max-width:1000px;margin:0 auto;padding:8px}
+#hud{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:6px}
+.bar{display:block;width:120px;height:10px;background:var(--pn);border:1px solid var(--ln);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#6f7bff,var(--gh))}
+#sh{color:var(--sh);font-weight:700}#fam{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
+.ch{font-size:12px;color:var(--mu)}.ch .bar{width:60px;height:6px;margin-top:2px}.ch.f{opacity:.4}
+#mu{background:none;border:1px solid var(--ln);color:var(--fg);border-radius:8px;padding:3px 8px;cursor:pointer}
+#cv{position:relative;aspect-ratio:16/10;max-height:74vh;width:100%;overflow:hidden;border-radius:10px;border:1px solid var(--ln);background:#000;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#tg,#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tg{position:absolute;left:0;top:0;transform:translate(-50%,-100%);text-align:center;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000}
+.tg .bar{width:42px;height:5px;margin:2px auto 0}
+.sy{background:#fffffff2;color:#14121a;padding:2px 8px;border-radius:9px;font-weight:400;margin-bottom:3px}
+.fl{position:absolute;font-weight:700;font-size:15px;text-shadow:0 1px 4px #000;animation:up 1.3s ease-out forwards}
+@keyframes up{to{transform:translateY(-46px);opacity:0}}
+#fc{position:absolute;inset:0;width:100%;height:100%;opacity:0}#fl{position:absolute;inset:0;opacity:0}
+#cap{position:absolute;left:4%;right:4%;bottom:12px;text-align:center;font:italic 15px/1.35 Georgia,serif;color:#efeaff;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .5s;pointer-events:none}#cap.on{opacity:1}
+#toast{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none}
+.t{background:rgba(21,19,31,.92);border:1px solid var(--ln);padding:6px 10px;border-radius:8px;font-weight:700}
+#card{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,4,10,.88);padding:16px;text-align:center;overflow:auto}
+#card.on{display:flex}#card>div{max-width:540px}
+#card h1{font:800 clamp(26px,6vw,44px)/1.1 Cinzel,Georgia,serif;margin:0 0 12px}#card p{color:#cfcae6;margin:0 0 14px}
+#card button{margin:4px;padding:10px 18px;border-radius:8px;border:1px solid var(--gh);background:transparent;color:var(--fg);font:700 14px Karla,system-ui,sans-serif;cursor:pointer}
+#card button:hover{background:rgba(185,198,255,.15)}
+#pw{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+#pw button{background:var(--pn);border:1px solid var(--ln);color:var(--fg);border-radius:8px;padding:8px 2px;font:700 13px Karla,system-ui,sans-serif;cursor:pointer}
+#pw small{display:block;font-weight:400;color:var(--mu)}#pw .lk{opacity:.55}#pw .cd{opacity:.5}#pw .rd{border-color:var(--gh)}
+button:focus-visible{outline:2px solid var(--gh);outline-offset:2px}
+</style></head><body><div id="w">
+<div id="hud"><div>Essence<span class="bar"><i id="eb"></i></span></div><div>◆ <span id="sh">0</span></div><div id="fam"></div><button id="mu" aria-label="Mute">🔊</button></div>
+<div id="cv"><canvas id="c"></canvas><div id="tg"></div><div id="fx"></div>
+<svg id="fc" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><ellipse cx="50" cy="50" rx="32" ry="46" fill="#e9efff"/><ellipse cx="37" cy="38" rx="7" ry="11"/><ellipse cx="63" cy="38" rx="7" ry="11"/><ellipse cx="50" cy="68" rx="8" ry="16"/></svg><div id="fl"></div>
+<div id="cap"></div><div id="toast"></div><div id="card"></div></div>
+<div id="pw"></div></div>
+<script>
+const $=i=>document.getElementById(i),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const RW=12,RH=11,C=$('c'),ang=(c,t,k)=>c+((((t-c)%6.2832)+9.4248)%6.2832-3.1416)*k;
+const rm=(x,z)=>cl(z/RH|0,0,1)*3+cl(x/RW|0,0,2),rc=i=>[(i%3)*RW+RW/2,(i/3|0)*RH+RH/2];
+const it=(x,z,w,d,h,c)=>({x,z,w,d,h,c,s:0});
+const R=[
+{n:'Living Room',f:0x6b4a36,it:[it(-3.6,-3.5,4.8,1.8,.9,0x7a3b45),it(1.5,1.5,3,2,.6,0x2e2018),it(3.2,-4.4,2.8,.6,1.4,0x14121a)]},
+{n:'Kitchen',f:0x56646e,it:[it(0,-4.5,10.4,1.2,1.1,0x8d949b),it(-.5,.8,4,2,1.1,0x5b6169),it(4.8,-2,1.4,1.6,2.2,0xcfd4d8)]},
+{n:'Master Bedroom',f:0x5a4870,it:[it(2,-3,4.6,4,.9,0x5a4a8a),it(-4.4,-3.6,2.4,1.4,1.2,0x4a3524),it(-1,2.2,6,2.8,.05,0x6a3a5a)]},
+{n:'Bathroom',f:0x4a7482,it:[it(-2.8,-3.6,6,2.4,.9,0xd8e6ea),it(3.6,-4,2,1.4,1,0xcfd8dc),it(4.2,2.8,1.4,1.6,.9,0xe5eef1)]},
+{n:'Library',f:0x5a4332,it:[it(0,-4.5,10.4,1.2,2.6,0x4a2f1a),it(0,.8,4,2,.9,0x5a3b22),it(0,3.2,1.6,1.2,.8,0x2a1c12)]},
+{n:'Attic',f:0x463f4c,it:[it(-3.8,2.8,2.8,1.8,1,0x6a4a2a),it(3.4,-3.4,2.8,2.4,1,0xb9a98a),it(0,2.8,2.4,2,1.2,0x7a6a4a)]}];
+const P0=[{n:'Marcus',c:0xc0392b,h:0x222222,m:.55,s:1.08,boss:1},{n:'Clara',c:0x2a7f9e,h:0xa0522d,m:1.1,s:1},{n:'Jake',c:0xd4a017,h:0x111111,m:.95,s:.95},{n:'Nana',c:0x8e6bbf,h:0xdddddd,m:1.3,s:.9}];
+const PW=[{n:'Whisper',k:'1',c:8,cd:1,u:0},{n:'Lights Out',k:'2',c:20,cd:5,u:6},{n:'Poltergeist',k:'3',c:30,cd:6,u:14},{n:'Apparition',k:'4',c:45,cd:9,u:24},{n:'Reckoning',k:'5',c:60,cd:1,u:36}];
+const SAY=['What was that?!','Did you hear that?','Something’s here…','Who’s there?!','It’s so cold…','I want to go home!'],WH=['get out…','Edith…','behind you…','leave…'];
+const DIFF={Easy:{reg:2.4,lv:.7,m:1.25},Normal:{reg:1.6,lv:1,m:1},Hard:{reg:1,lv:1.25,m:.8}};
+let DF=DIFF.Normal,G,AC,mute=0,ct;const K2={};
+/* ---------- 3D scene ---------- */
+const ren=new THREE.WebGLRenderer({canvas:C,antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07060c);scene.fog=new THREE.Fog(0x07060c,24,52);
+const cam=new THREE.PerspectiveCamera(48,1.6,.1,100),cp=new THREE.Vector3(6,15,20),lk=new THREE.Vector3(6,0,5);
+scene.add(new THREE.HemisphereLight(0x6a6aa0,0x2a2030,.75));
+const MS=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o||{}));
+const pc=document.createElement('canvas');pc.width=pc.height=128;{const q=pc.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,128,128);q.fillStyle='rgba(0,0,0,.28)';for(let i=0;i<8;i++){q.fillRect(0,i*16,128,2);q.fillRect((i*37)%128,i*16,2,16)}}
+const ptex=new THREE.CanvasTexture(pc);ptex.wrapS=ptex.wrapT=THREE.RepeatWrapping;ptex.repeat.set(4,4);
+const gc=document.createElement('canvas');gc.width=gc.height=64;{const q=gc.getContext('2d'),r=q.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=r;q.fillRect(0,0,64,64)}
+const gtex=new THREE.CanvasTexture(gc),LP=[];
+R.forEach((r,i)=>{const c=rc(i),f=new THREE.Mesh(new THREE.PlaneGeometry(RW,RH),MS(r.f,{map:ptex}));f.rotation.x=-Math.PI/2;f.position.set(c[0],0,c[1]);scene.add(f);
+const l=new THREE.PointLight(0xffb870,1.5,19,1.4);l.position.set(c[0],2.5,c[1]);scene.add(l);LP.push(l);
+r.it.forEach(t=>{t.m=new THREE.Mesh(new THREE.BoxGeometry(t.w,t.h,t.d),MS(t.c));t.bx=c[0]+t.x;t.bz=c[1]+t.z;t.m.position.set(t.bx,t.h/2,t.bz);scene.add(t.m)})});
+const wm=MS(0x3a3050);
+function wall(cx,cz,len,hz,door){const t=.4,hh=2.6,g=door?3:0,l=(len-g)/2,add=(ox,oz,w,d)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),wm);m.position.set(cx+ox,hh/2,cz+oz);scene.add(m)};
+if(!door)return add(0,0,hz?len:t,hz?t:len);const o=(len+g)/4;hz?(add(-o,0,l,t),add(o,0,l,t)):(add(0,-o,t,l),add(0,o,t,l))}
+for(let k=0;k<3;k++)for(let c=0;c<3;c++)wall(c*RW+RW/2,k*RH,RW,true,k==1);
+for(let c=0;c<4;c++)for(let r=0;r<2;r++)wall(c*RW,r*RH+RH/2,RH,false,c==1||c==2||(c==0&&r==0));
+{const e=new THREE.Mesh(new THREE.PlaneGeometry(3,2.6),new THREE.MeshBasicMaterial({color:0x3dff9a,transparent:true,opacity:.35,side:2}));e.rotation.y=Math.PI/2;e.position.set(-.1,1.3,RH/2);scene.add(e)}
+function mkH(p){const g=new THREE.Group(),sk=0xf1c9a5,bx=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),MS(c));m.position.set(x,y,z);g.add(m);return m};
+bx(.72,.9,.42,p.c,0,1.35,0);const hd=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),MS(sk));hd.position.y=2.05;g.add(hd);
+const hr=new THREE.Mesh(new THREE.SphereGeometry(.33,16,10,0,6.3,0,1.75),MS(p.h));hr.position.y=2.08;g.add(hr);
+const lim=(x,y,w,h,c)=>{const v=new THREE.Group();v.position.set(x,y,0);const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),MS(c));m.position.y=-h/2;v.add(m);g.add(v);return v};
+const ey=[-.11,.11].map(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.06,8,8),new THREE.MeshBasicMaterial({color:0xffffff}));e.position.set(x,2.08,.27);g.add(e);return e});
+g.userData={la:lim(-.48,1.75,.2,.8,p.c),ra:lim(.48,1.75,.2,.8,p.c),ll:lim(-.2,.9,.28,.9,0x23222e),rl:lim(.2,.9,.28,.9,0x23222e),ey};g.scale.setScalar(p.s);scene.add(g);return g}
+const ghost=new THREE.Group(),gB=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.35,.25],[.62,.7],[.78,1.2],[.72,1.75],[.45,2.15],[0,2.3]].map(a=>new THREE.Vector2(a[0],a[1])),24),new THREE.MeshStandardMaterial({color:0xdfe8ff,emissive:0x6f86ff,emissiveIntensity:.9,transparent:true,opacity:.8,roughness:.4}));
+ghost.add(gB);[-.25,.25].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),new THREE.MeshBasicMaterial({color:0x0a0c18}));e.scale.set(1,1.5,.6);e.position.set(x,1.65,.62);ghost.add(e)});
+{const m=new THREE.Mesh(new THREE.SphereGeometry(.14,8,8),new THREE.MeshBasicMaterial({color:0x0a0c18}));m.scale.set(1,1.5,.6);m.position.set(0,1.25,.68);ghost.add(m);const l=new THREE.PointLight(0x9fb4ff,2,13,1.4);l.position.y=1.4;ghost.add(l);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:gtex,color:0x8fa4ff,blending:2,transparent:true,depthWrite:false}));s.scale.set(4,4,1);s.position.y=1.2;ghost.add(s)}
+scene.add(ghost);
+const NP=500,pp=new Float32Array(NP*3),pcl=new Float32Array(NP*3),pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));pg.setAttribute('color',new THREE.BufferAttribute(pcl,3));
+const pts=new THREE.Points(pg,new THREE.PointsMaterial({size:.3,vertexColors:true,transparent:true,blending:2,depthWrite:false}));pts.frustumCulled=false;scene.add(pts);
+function rs(){const w=$('cv').clientWidth,h=$('cv').clientHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',rs);rs();
+/* ---------- audio & UI helpers ---------- */
+function snd(f,d,t,v,f2){if(mute)return;try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain(),n=AC.currentTime;o.type=t||'sine';o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);g.gain.setValueAtTime(v||.08,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(AC.destination);o.start(n);o.stop(n+d)}catch(e){}}
+function story(t){const e=$('cap');e.textContent=t;e.className='on';clearTimeout(ct);ct=setTimeout(()=>e.className='',7000)}
+function toast(m){const d=document.createElement('div');d.className='t';d.textContent=m;$('toast').appendChild(d);setTimeout(()=>d.remove(),3200)}
+function ach(id,t,s){if(G.ev[id])return;G.ev[id]=1;G.sh+=s;toast('★ '+t+'  +'+s+' ◆');snd(700,.3,'triangle',.07,1400)}
+const V=new THREE.Vector3(),scr=(x,y,z)=>{V.set(x,y,z).project(cam);return[(V.x*.5+.5)*$('cv').clientWidth,(-V.y*.5+.5)*$('cv').clientHeight]};
+function tx(x,y,z,t,c){const p=scr(x,y,z),d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText='left:'+p[0]+'px;top:'+p[1]+'px;color:'+c;$('fx').appendChild(d);setTimeout(()=>d.remove(),1300)}
+function burst(x,y,z,c,n,ring){const q=new THREE.Color(c);for(let i=0;i<n;i++){const a=ring?i/n*6.283:rnd(0,6.283),s=ring?rnd(7,9):rnd(1,5),u=ring?0:rnd(1,5);if(G.pt.length<NP)G.pt.push({x,y,z,vx:Math.cos(a)*s,vy:u,vz:Math.sin(a)*s,l:rnd(.5,1),m:1,c:[q.r,q.g,q.b],g:ring?0:5})}}
+function card(t,h,bs){G.pause=1;const e=$('card');e.innerHTML='<div><h1>'+t+'</h1><p>'+h+'</p></div>';const d=e.firstChild;bs.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{e.className='';f&&f();G.pause=0};d.appendChild(b)});e.className='on'}
+const pz=()=>{if(G&&!G.pause&&!G.over)card('Paused','The house waits. So do they.',[['Resume',null]])};
+/* ---------- game logic ---------- */
+function route(a,b){const q=[[a]],s={[a]:1};while(q.length){const p=q.shift(),u=p[p.length-1];if(u==b)return p;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const c=u%3+dx,r=(u/3|0)+dy,v=r*3+c;if(c>=0&&c<3&&r>=0&&r<2&&!s[v]){s[v]=1;q.push([...p,v])}})}return[a]}
+const door=(a,b)=>Math.abs(a-b)==1?[RW*Math.max(a%3,b%3),(a/3|0)*RH+RH/2]:[(a%3)*RW+RW/2,RH];
+function go(h,to,lv){const a=rm(h.x,h.z),rs=route(a,to);h.path=[];
+for(let i=1;i<rs.length;i++){h.path.push(door(rs[i-1],rs[i]));const c=rc(rs[i]);h.path.push(i==rs.length-1&&!lv?[c[0]+rnd(-3.2,3.2),c[1]+rnd(-2.4,2.4)]:c)}
+if(rs.length==1&&!lv){const c=rc(a);h.path.push([c[0]+rnd(-3.6,3.6),c[1]+rnd(-2.8,2.8)])}
+if(lv){if(rs.length==1)h.path.push(rc(0));h.path.push([-2.5,RH/2])}}
+function far(h){const g=G.gh,a=rm(h.x,h.z);let b=a,s=-1;for(let i=0;i<6;i++){if(i==a)continue;const c=rc(i),v=Math.hypot(c[0]-g.x,c[1]-g.z)+rnd(0,6);if(v>s){s=v;b=i}}return b}
+function init(n){if(n)DF=DIFF[n];if(G){G.hs.forEach(h=>scene.remove(h.g));G.orbs.forEach(o=>scene.remove(o.m))}R.forEach(r=>r.it.forEach(t=>t.s=0));const st=[4,1,5,2];
+G={pause:0,over:0,t:0,ess:100,sh:0,score:0,evac:0,orbN:0,orbT:2,flash:0,fc:'255,255,255',shake:0,face:0,tg:null,ev:{},un:[1,0,0,0,0],cd:[0,0,0,0,0],orbs:[],pt:[],dk:[0,0,0,0,0,0],gh:{x:rc(0)[0],z:rc(0)[1],vx:0,vz:0},
+hs:P0.map((p,i)=>({...p,m:p.m*DF.m,g:mkH(p),x:rc(st[i])[0],z:rc(st[i])[1],fy:0,san:100,path:[],idle:rnd(1,4),pan:0,leave:0,gone:0,dead:0,ph:0,mv:0,last:-9,say:'',sayT:0}))};
+$('tg').innerHTML='';G.hs.forEach(h=>{const d=document.createElement('div');d.className='tg';d.innerHTML='<div class="sy"></div>'+h.n+'<span class="bar"><i></i></span>';$('tg').appendChild(d);h.tg=d;h.sy=d.firstChild;h.bi=d.lastChild.firstChild})}
+function hurt(h,a,pass){const b=h.san;h.san=Math.max(0,h.san-a*h.m);const d=b-h.san;h.last=G.t;G.sh+=d*(pass?.12:.3);G.ess=Math.min(100,G.ess+d*.3);G.score+=d;
+if(d>0&&!G.ev.c1){G.ev.c1=1;story('Chapter I — Cold Spots. They can feel you now. Keep the fear rising before their courage returns.')}
+if(h.boss&&h.san<50&&!G.ev.c4){G.ev.c4=1;story('Marcus is cracking. Unlock Reckoning, get close, and end him before he flees!')}return d}
+const VO={Marcus:[.5,.9,150],Clara:[1.8,1.05,520],Jake:[1.1,1.1,330],Nana:[1.5,.85,420]};
+function shout(h,t,pow,dur,f){h.say=t;h.sayT=dur||2;if(!f&&G.t-(h.vt||-9)<1.8)return;h.vt=G.t;if(mute)return;const v=VO[h.n];
+try{AC=AC||new AudioContext();const n=AC.currentTime,d=.4+Math.min(.6,(pow||20)/70),g=AC.createGain(),fl=AC.createBiquadFilter(),lf=AC.createOscillator(),lg=AC.createGain();
+fl.type='bandpass';fl.frequency.value=1400;fl.Q.value=.8;g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(.2,n+.04);g.gain.exponentialRampToValueAtTime(.001,n+d);lf.frequency.value=9;lg.gain.value=v[2]*.06;lf.connect(lg);
+[1,1.012].forEach(m=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(v[2]*m,n);o.frequency.exponentialRampToValueAtTime(v[2]*m*1.8,n+d*.4);o.frequency.exponentialRampToValueAtTime(v[2]*m*1.3,n+d);lg.connect(o.frequency);o.connect(fl);o.start(n);o.stop(n+d)});
+lf.start(n);lf.stop(n+d);fl.connect(g);g.connect(AC.destination)}catch(e){}
+setTimeout(()=>{try{if(window.speechSynthesis&&!mute){const u=new SpeechSynthesisUtterance(t);u.pitch=v[0];u.rate=v[1]*1.15;speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}},260)}
+function scare(h,a,t){const d=hurt(h,a);if(!h.leave){h.pan=3;go(h,far(h),0);shout(h,t||pick(SAY),a)}tx(h.x,2.8,h.z,'-'+Math.round(d),'#ff6b81');burst(h.x,1.5,h.z,0xff6b81,12);return d}
+function out(h){h.g.visible=false;h.tg.style.display='none';if(h.boss){G.over=1;setTimeout(()=>card('He got away…','Marcus slams the front door behind him. Edith’s rage cools into dread. The curse breaks only if he dies.',[['Try again',()=>init()]]),700);return}
+G.evac++;G.sh+=8;toast(h.n+' fled the house!  +8 ◆');snd(200,.6,'sawtooth',.06,90);
+if(G.evac==1)story('Chapter II — The Exodus. One by one they leave. Only Marcus must stay…');if(G.evac==3)story('Only Marcus remains. The house is yours.')}
+function upH(h,dt){if(h.gone)return;h.pan=Math.max(0,h.pan-dt);h.sayT-=dt;const g=G.gh,d=Math.hypot(h.x-g.x,h.z-g.z);
+if(d<3.2){hurt(h,(G.dk[rm(h.x,h.z)]>0?9:5)*dt,1);if(h.pan<=0&&!h.leave){h.pan=2.5;go(h,far(h),0);shout(h,pick(SAY),8)}}else if(G.t-h.last>5)h.san=Math.min(100,h.san+DF.reg*dt);
+if(!h.leave&&h.san<(h.boss?15*DF.lv:22)){h.leave=1;go(h,0,1);shout(h,h.boss?'Get me out of here!':'I’m leaving!',60,3)}
+if(!h.path.length){h.mv=0;h.idle-=dt;if(h.idle<=0){h.idle=rnd(2,5);go(h,Math.random()*6|0,0)}return}
+const t=h.path[0],dx=t[0]-h.x,dz=t[1]-h.z,dd=Math.hypot(dx,dz),sp=h.leave?5.2:h.pan>0?4.4:1.7;
+if(dd<.25)h.path.shift();else{h.x+=dx/dd*sp*dt;h.z+=dz/dd*sp*dt;h.ph+=sp*dt*2.4;h.mv=Math.min(1,sp/3);h.fy=Math.atan2(dx,dz)}
+if(h.leave&&h.x<-.4){h.gone=1;out(h)}}
+function use(i){if(!G||G.pause||G.over)return;const p=PW[i],g=G.gh;
+if(!G.un[i]){if(G.sh>=p.u){G.sh-=p.u;G.un[i]=1;toast('Unlocked: '+p.n);snd(520,.5,'triangle',.08,1040);if(i==4)story('Chapter III — Judgement. Break Marcus below half sanity, get close, then press 5 or Space.')}else toast('Need '+Math.ceil(p.u-G.sh)+' more ◆');return}
+if(G.cd[i]>0||G.ess<p.c)return;const b=G.hs[0];
+if(i==4){if(b.gone)return;if(b.san>=50||Math.hypot(b.x-g.x,b.z-g.z)>4.8){toast(b.san>=50?'Marcus’s will is too strong. Break him below 50 sanity.':'Get closer to Marcus.');return}}
+G.ess-=p.c;G.cd[i]=p.cd;const r=[6,0,7.6,10][i]||6,gr=rm(g.x,g.z);
+const hs=G.hs.filter(h=>!h.gone&&(i==1?rm(h.x,h.z)==gr:Math.hypot(h.x-g.x,h.z-g.z)<r));
+burst(g.x,.3,g.z,i==1?0xffd36b:0xb9c6ff,50,1);
+if(i==0){snd(220,.6,'sine',.07,140);hs.forEach(h=>{scare(h,8,h.boss?'E-Edith…?!':0);tx(h.x+rnd(-.8,.8),3.3,h.z,pick(WH),'#bfb6ff')});ach('wh','First Chill',2)}
+if(i==1){G.dk[gr]=5;snd(110,.7,'square',.05,50);hs.forEach(h=>scare(h,16,'Who turned off the lights?!'))}
+if(i==2){R.forEach((q,j)=>{const c=rc(j);if(Math.hypot(c[0]-g.x,c[1]-g.z)<9.6)q.it.forEach(t=>t.s=1.4)});G.shake=.5;snd(90,.5,'sawtooth',.09,40);hs.forEach(h=>scare(h,26,'THINGS ARE FLYING!'));ach('pol','Poltergeist',3)}
+if(i==3){G.face=.8;G.flash=.9;G.shake=.9;snd(70,.9,'sawtooth',.12,35);hs.forEach(h=>scare(h,42,'AAAAH! A GHOST!'));ach('app','Haunted Face',4)}
+if(i==4){G.over=1;G.flash=1.2;G.fc='255,40,60';G.shake=1.4;burst(b.x,1.4,b.z,0xff3b55,80);snd(60,1.4,'sawtooth',.15,30);b.path=[];b.leave=0;b.dead=1;b.san=0;shout(b,'Edith, no!',90,3,1);setTimeout(win,1900);return}
+if(hs.length>1){const n=hs.length-1;G.sh+=n;toast('Combo ×'+hs.length+'  +'+n+' ◆');ach('dbl','Double Scare',3)}}
+function win(){const n=G.evac;card('Rest at last','Marcus Hale falls at the foot of the stairs where Edith fell. The cold lifts, the whispers stop, and Hollowgate finally exhales.<br><br>Rank <b>'+'CBAS'[Math.min(n,3)]+'</b> · '+n+' of 3 family members driven out · '+Math.floor(G.t)+'s · '+Math.floor(G.score)+' fear dealt<br>Only one died, as it should be.',[['Haunt again',()=>init()]])}
+function upd(dt){const g=G.gh;G.t+=dt;
+if(!G.over){let ax=(K2.d||K2.arrowright?1:0)-(K2.a||K2.arrowleft?1:0),az=(K2.s||K2.arrowdown?1:0)-(K2.w||K2.arrowup?1:0);
+if(!ax&&!az&&G.tg){const dx=G.tg.x-g.x,dz=G.tg.z-g.z,d=Math.hypot(dx,dz);if(d>.6){ax=dx/d;az=dz/d}}
+const n=Math.hypot(ax,az)||1,k=Math.min(1,dt*7);g.vx+=(ax/n*7.6-g.vx)*k;g.vz+=(az/n*7.6-g.vz)*k;
+g.x=cl(g.x+g.vx*dt,.6,3*RW-.6);g.z=cl(g.z+g.vz*dt,.6,2*RH-.6);
+G.ess=Math.min(100,G.ess+9*dt);G.cd=G.cd.map(c=>Math.max(0,c-dt));G.dk=G.dk.map(c=>Math.max(0,c-dt));R.forEach(r=>r.it.forEach(t=>t.s=Math.max(0,t.s-dt)));
+G.orbT-=dt;if(G.orbT<=0){G.orbT=rnd(5,8);if(G.orbs.length<4){const c=rc(Math.random()*6|0),m=new THREE.Mesh(new THREE.OctahedronGeometry(.3),new THREE.MeshBasicMaterial({color:0xffd36b})),s=new THREE.Sprite(new THREE.SpriteMaterial({map:gtex,color:0xffc94d,blending:2,transparent:true,depthWrite:false}));s.scale.set(2.4,2.4,1);m.add(s);scene.add(m);G.orbs.push({x:c[0]+rnd(-4,4),z:c[1]+rnd(-3.2,3.2),p:rnd(0,6),m})}}
+G.orbs=G.orbs.filter(o=>{if(Math.hypot(o.x-g.x,o.z-g.z)<1.3){scene.remove(o.m);G.sh+=3;G.ess=Math.min(100,G.ess+25);G.score+=15;G.orbN++;burst(o.x,1,o.z,0xffd36b,18);snd(880,.25,'triangle',.07,1320);tx(o.x,1.8,o.z,'+3 ◆','#ffd36b');if(G.orbN==5)ach('orb','Orb Hunter',5);return false}return true});
+G.hs.forEach(h=>upH(h,dt));
+if(Math.random()<dt*25&&G.pt.length<NP)G.pt.push({x:g.x+rnd(-.3,.3),y:rnd(.3,1.6),z:g.z+rnd(-.3,.3),vx:0,vy:.5,vz:0,l:.8,m:.8,c:[.5,.6,1],g:0})}
+G.pt=G.pt.filter(p=>(p.l-=dt)>0&&(p.vy-=p.g*dt,p.x+=p.vx*dt,p.y=Math.max(.05,p.y+p.vy*dt),p.z+=p.vz*dt,1));
+G.flash=Math.max(0,G.flash-dt*1.6);G.face=Math.max(0,G.face-dt);G.shake*=.9}
+function render(dt){const g=G.gh,t=G.t;
+ghost.position.set(g.x,.9+Math.sin(t*3)*.18,g.z);if(Math.hypot(g.vx,g.vz)>.5)ghost.rotation.y=ang(ghost.rotation.y,Math.atan2(g.vx,g.vz),Math.min(1,dt*8));gB.rotation.z=Math.sin(t*2)*.07;
+LP.forEach((l,i)=>{const d=G.dk[i];l.intensity=d>0&&(d>1.2||Math.random()<.5)?0:1.5});
+R.forEach(r=>r.it.forEach(i=>{const s=i.s,m=i.m;m.position.set(i.bx+(s>0?rnd(-.12,.12)*Math.min(1,s):0),i.h/2+(s>0?Math.abs(Math.sin(s*12))*.8:0),i.bz);m.rotation.z=s>0?Math.sin(s*20)*.25*Math.min(1,s):0}));
+G.hs.forEach(h=>{if(h.gone)return;const q=h.g,u=q.userData,w=Math.sin(h.ph)*h.mv,up=h.pan>0||h.leave;q.position.set(h.x,0,h.z);q.rotation.y=ang(q.rotation.y,h.fy,Math.min(1,dt*10));
+u.ll.rotation.x=w*.8;u.rl.rotation.x=-w*.8;u.la.rotation.x=up?-2.7+w*.4:-w*.7;u.ra.rotation.x=up?-2.7-w*.4:w*.7;q.position.y=Math.abs(Math.sin(h.ph))*.06*h.mv;
+u.ey.forEach(e=>e.scale.setScalar(h.san<60?1.7:1));if(h.dead){q.rotation.z=ang(q.rotation.z,1.5708,Math.min(1,dt*6));q.position.y=.3}
+const p=scr(h.x,3.1,h.z);h.tg.style.transform='translate('+p[0]+'px,'+p[1]+'px) translate(-50%,-100%)';h.sy.style.display=h.sayT>0&&h.say?'block':'none';h.sy.textContent=h.say;h.bi.style.width=h.san+'%';h.bi.style.background='hsl('+h.san*1.2+',80%,55%)'});
+G.orbs.forEach(o=>{o.m.position.set(o.x,1+Math.sin(t*3+o.p)*.2,o.z);o.m.rotation.y=t*2});
+for(let i=0;i<NP;i++){const p=G.pt[i],k=p?p.l/p.m:0;pp[i*3]=p?p.x:0;pp[i*3+1]=p?p.y:-99;pp[i*3+2]=p?p.z:0;pcl[i*3]=p?p.c[0]*k:0;pcl[i*3+1]=p?p.c[1]*k:0;pcl[i*3+2]=p?p.c[2]*k:0}pg.attributes.position.needsUpdate=pg.attributes.color.needsUpdate=true;
+const tx_=cl(g.x,6,3*RW-6),tz=cl(g.z,4,2*RH-4);cp.lerp(V.set(tx_,15,tz+12),Math.min(1,dt*3));lk.lerp(V.set(tx_,0,tz),Math.min(1,dt*4));
+cam.position.set(cp.x+rnd(-G.shake,G.shake),cp.y+rnd(-G.shake,G.shake)*.5,cp.z);cam.lookAt(lk);
+$('fc').style.opacity=Math.min(1,G.face*1.2);$('fl').style.background='rgb('+G.fc+')';$('fl').style.opacity=Math.min(1,G.flash)*.55;
+ren.render(scene,cam)}
+/* ---------- UI, input, loop ---------- */
+PW.forEach((p,i)=>{const b=document.createElement('button');b.id='b'+i;b.onclick=()=>use(i);$('pw').appendChild(b)});
+setInterval(()=>{if(!G)return;$('eb').style.width=G.ess+'%';$('sh').textContent=Math.floor(G.sh);
+$('fam').innerHTML=G.hs.map(h=>'<div class="ch'+(h.gone?' f':'')+'">'+h.n+(h.gone?' (fled)':'')+'<span class="bar"><i style="width:'+h.san+'%;background:'+(h.boss?'#ff6b81':'#9bf0c0')+'"></i></span></div>').join('');
+PW.forEach((p,i)=>{const b=$('b'+i),s='<b>'+p.k+'</b> '+p.n+'<small>'+(G.un[i]?(G.cd[i]>0?G.cd[i].toFixed(1)+'s':p.c+' ✦'):'🔒 '+p.u+' ◆')+'</small>';if(b._h!=s){b.innerHTML=s;b._h=s}b.className=!G.un[i]?(G.sh>=p.u?'rd':'lk'):(G.cd[i]>0||G.ess<p.c?'cd':'rd')})},120);
+setInterval(()=>{if(G&&!G.pause&&!G.over){snd(46,3.6,'sine',.05);if(Math.random()<.5)setTimeout(()=>snd(rnd(100,180),.6,'sawtooth',.015,55),rnd(500,2500))}},4000);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();K2[k]=1;if(k.length==1&&'12345'.includes(k))use(+k-1);if(k==' ')use(4);if(k=='p')pz();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault()});
+addEventListener('keyup',e=>K2[e.key.toLowerCase()]=0);addEventListener('blur',()=>{for(const k in K2)K2[k]=0;pz()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pz()});
+const RC=new THREE.Raycaster(),PL=new THREE.Plane(new THREE.Vector3(0,1,0),0),HV=new THREE.Vector3();
+function pt(e){const r=C.getBoundingClientRect();RC.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height)*2+1},cam);return RC.ray.intersectPlane(PL,HV)?{x:HV.x,z:HV.z}:null}
+C.onpointerdown=e=>{G.tg=pt(e);try{C.setPointerCapture(e.pointerId)}catch(x){}};C.onpointermove=e=>{if(G.tg)G.tg=pt(e)};C.onpointerup=C.onpointercancel=()=>{G.tg=null};
+$('mu').onclick=()=>{mute=!mute;mute&&window.speechSynthesis&&speechSynthesis.cancel();$('mu').textContent=mute?'🔇':'🔊'};
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;try{if(!G.pause)upd(dt);render(dt)}catch(e){console.error(e)}requestAnimationFrame(loop)}
+init('Normal');
+const begin=n=>()=>{init(n);story('1 AM. Find them. Whisper (1) near someone to start the haunt.')};
+card('Hollowgate 3D','You are <b>Edith Hollow</b>. In 1987 Marcus Hale pushed you down these stairs, then bought your house for pennies. Tonight he is back with his wife Clara, his son Jake and his mother Nana.<br><br>Scare the innocent out of your home. Break Marcus’s mind. Then end <b>him</b>, and only him.<br><br><small>Move: WASD / arrows, or hold a finger or mouse on the floor · Powers: 1–5, Space, or tap · Collect glowing ◆ shards to unlock powers · P pauses</small>',[['Easy',begin('Easy')],['Normal',begin('Normal')],['Hard',begin('Hard')]]);
+requestAnimationFrame(loop);
+</script></body></html>
